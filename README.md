@@ -1,9 +1,4 @@
-# gitops-guard 🛡️
-
-یک «نگهبان» سبک برای مانیفست‌های Kubernetes در یک جریان GitOps.
-قبل از اینکه Argo CD چیزی را sync کند، GitHub Actions مانیفست‌ها را بررسی می‌کند
-و اگر مشکل امنیتی/کیفیتی جدی باشد، Pull Request را رد می‌کند.
-
+# gitops-guard 🛡️A lightweight "guard" for Kubernetes manifests in a GitOps workflow. Before Argo CD syncs anything, GitHub Actions validates the manifests and blocks the Pull Request if serious security or quality issues are detected.
 *A tiny policy gate for Kubernetes manifests: CI blocks bad YAML before Argo CD ever syncs it.*
 
 ```
