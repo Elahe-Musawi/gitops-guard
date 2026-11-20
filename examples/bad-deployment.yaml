@@ -1,0 +1,21 @@
+# Ba'zi eshtebah-haye ra'yej -- baraye neshon dadan-e khorooji-e guard.
+# (Dar CI scan nemishavad; faghat dasti ejra kon:
+#  python guard/gitops_guard.py examples/)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bad-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: bad}
+  template:
+    metadata:
+      labels: {app: bad}
+    spec:
+      hostNetwork: true
+      containers:
+        - name: web
+          image: nginx:latest
+          securityContext:
+            privileged: true
