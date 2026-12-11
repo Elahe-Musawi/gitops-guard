@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from gitops_guard import check_doc  # noqa: E402
+from gitops_guard import check_doc, scan_text  # noqa: E402
 
 
 def deployment(**container_overrides):
@@ -46,6 +46,20 @@ class GuardTests(unittest.TestCase):
     def test_plain_secret_rejected(self):
         doc = {"kind": "Secret", "metadata": {"name": "s"}, "data": {"a": "Yg=="}}
         self.assertIn("plain-secret", rules(doc))
+
+    def test_scan_text_multi_document(self):
+        text = (
+            "kind: Secret\nmetadata: {name: s}\nstringData: {a: b}\n"
+            "---\n"
+            "kind: Service\nmetadata: {name: svc}\n"
+        )
+        findings = scan_text(text, "<stdin>")
+        self.assertEqual([f.rule for f in findings], ["plain-secret"])
+        self.assertEqual(findings[0].file, "<stdin>")
+
+    def test_invalid_yaml_is_an_error(self):
+        findings = scan_text("kind: [unclosed", "bad.yaml")
+        self.assertEqual(findings[0].rule, "invalid-yaml")
 
 
 if __name__ == "__main__":

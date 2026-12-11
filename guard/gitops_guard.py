@@ -8,6 +8,7 @@ Usage:
     python guard/gitops_guard.py k8s/            # scan a directory
     python guard/gitops_guard.py a.yaml b.yaml   # scan files
     python guard/gitops_guard.py k8s/ --format json
+    kubectl kustomize k8s/overlays/prod | python guard/gitops_guard.py -   # rendered overlay
 
 Exit code: 0 = no errors, 1 = at least one error (warnings do not fail).
 """
@@ -114,25 +115,33 @@ def iter_files(targets: list[str]):
             yield p
 
 
+def scan_text(text: str, source: str) -> list[Finding]:
+    try:
+        docs = list(yaml.safe_load_all(text))
+    except yaml.YAMLError as e:
+        return [Finding("error", "invalid-yaml", source, "-", str(e).splitlines()[0])]
+    findings: list[Finding] = []
+    for doc in docs:
+        if isinstance(doc, dict) and doc.get("kind"):
+            findings.extend(check_doc(doc, source))
+    return findings
+
+
 def scan(targets: list[str]) -> list[Finding]:
     findings: list[Finding] = []
+    if "-" in targets:  # read rendered manifests (e.g. from kustomize) from stdin
+        findings.extend(scan_text(sys.stdin.read(), "<stdin>"))
+        targets = [t for t in targets if t != "-"]
     for f in iter_files(targets):
         if f.name.startswith("kustomization"):
             continue  # kustomize config, not a k8s resource
-        try:
-            docs = list(yaml.safe_load_all(f.read_text()))
-        except yaml.YAMLError as e:
-            findings.append(Finding("error", "invalid-yaml", str(f), "-", str(e).splitlines()[0]))
-            continue
-        for doc in docs:
-            if isinstance(doc, dict) and doc.get("kind"):
-                findings.extend(check_doc(doc, str(f)))
+        findings.extend(scan_text(f.read_text(), str(f)))
     return findings
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("paths", nargs="+")
+    ap.add_argument("paths", nargs="+", help="files or directories; use - to read from stdin")
     ap.add_argument("--format", choices=["text", "json"], default="text")
     ap.add_argument("--strict", action="store_true", help="treat warnings as errors")
     args = ap.parse_args()
