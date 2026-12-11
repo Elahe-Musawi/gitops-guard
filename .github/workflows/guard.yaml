@@ -2,10 +2,10 @@ name: gitops-guard
 
 on:
   pull_request:
-    paths: ["k8s/**", "guard/**"]
+    paths: ["k8s/**", "guard/**", "requirements.txt", ".github/workflows/guard.yaml"]
   push:
     branches: [main]
-    paths: ["k8s/**", "guard/**"]
+    paths: ["k8s/**", "guard/**", "requirements.txt", ".github/workflows/guard.yaml"]
 
 jobs:
   policy-check:
@@ -18,10 +18,18 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install pyyaml
+        run: pip install -r requirements.txt
 
       - name: Run unit tests of the guard itself
         run: python guard/test_guard.py
 
       - name: Check manifests (errors fail the build)
         run: python guard/gitops_guard.py k8s/
+
+      - name: Check rendered Kustomize overlays (what Argo CD actually deploys)
+        run: |
+          for overlay in k8s/overlays/*/; do
+            echo "::group::$overlay"
+            kubectl kustomize "$overlay" | python guard/gitops_guard.py -
+            echo "::endgroup::"
+          done
